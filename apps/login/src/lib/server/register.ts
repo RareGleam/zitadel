@@ -5,9 +5,11 @@ import { addHumanUser, addIDPLink, getLoginSettings, getUserByID, listAuthentica
 import { Code, ConnectError, Duration, create } from "@zitadel/client";
 import { Factors } from "@zitadel/proto/zitadel/session/v2/session_pb";
 import { Checks, ChecksJson, ChecksSchema } from "@zitadel/proto/zitadel/session/v2/session_service_pb";
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
+import { ReadonlyHeaders } from "next/dist/server/web/spec-extension/adapters/headers";
 import { headers } from "next/headers";
 import { completeFlowOrGetUrl } from "../client";
+import { LANGUAGE_HEADER_NAME } from "../i18n";
 import { createLogger } from "../logger";
 import { getServiceConfig } from "../service-url";
 import { setUserVerificationCheckCookie } from "../verification-check";
@@ -42,6 +44,27 @@ async function createSessionWithRetry(command: { checks: Checks; requestId: stri
     }
   }
   throw lastError;
+}
+
+/**
+ * Resolves the language the login UI is currently displayed in, so that newly
+ * registered users get it as their preferred language (instead of "und", which
+ * would leave notification emails in an arbitrary language).
+ *
+ * getLocale() resolves the same locale the UI is rendered with (instance default,
+ * overridden by the accept-language header and the language cookie, see
+ * src/i18n/request.ts). If it fails, fall back to the first accept-language entry.
+ * Never throws: registration must not fail because no language could be resolved.
+ */
+async function getPreferredLanguage(headers: ReadonlyHeaders): Promise<string | undefined> {
+  try {
+    return await getLocale();
+  } catch (error) {
+    logger.warn("Failed to resolve current locale, falling back to accept-language header", { error });
+    const languageHeader = headers.get(LANGUAGE_HEADER_NAME);
+    // splits "en-US,en;q=0.9" to "en-US"
+    return languageHeader?.split(",")[0]?.split(";")[0]?.trim() || undefined;
+  }
 }
 
 type RegisterUserCommand = {
@@ -86,6 +109,7 @@ export async function registerUser(
     lastName: command.lastName,
     password: command.password ? command.password : undefined,
     organization: command.organization,
+    preferredLanguage: await getPreferredLanguage(_headers),
   }).catch((error) => {
     logger.error("Failed to create user", { error });
     return null;
@@ -221,6 +245,7 @@ export async function registerUserAndLinkToIDP(
     firstName: command.firstName,
     lastName: command.lastName,
     organization: command.organization,
+    preferredLanguage: await getPreferredLanguage(_headers),
   });
 
   const idpLink = await addIDPLink({

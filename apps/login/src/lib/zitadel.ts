@@ -427,9 +427,18 @@ export type AddHumanUserData = WithServiceConfig<{
   email: string;
   password?: string;
   organization: string;
+  preferredLanguage?: string;
 }>;
 
-export async function addHumanUser({ serviceConfig, email, firstName, lastName, password, organization }: AddHumanUserData) {
+export async function addHumanUser({
+  serviceConfig,
+  email,
+  firstName,
+  lastName,
+  password,
+  organization,
+  preferredLanguage,
+}: AddHumanUserData) {
   const userService: Client<typeof UserService> = await createServiceForHost(UserService, serviceConfig);
 
   let addHumanUserRequest: AddHumanUserRequest = create(AddHumanUserRequestSchema, {
@@ -441,7 +450,7 @@ export async function addHumanUser({ serviceConfig, email, firstName, lastName, 
       },
     },
     username: email,
-    profile: { givenName: firstName, familyName: lastName },
+    profile: { givenName: firstName, familyName: lastName, preferredLanguage },
     passwordType: password ? { case: "password", value: { password } } : undefined,
   });
 

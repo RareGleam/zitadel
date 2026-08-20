@@ -1,3 +1,4 @@
+import { Code, ConnectError } from "@zitadel/client";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { registerUser, registerUserAndLinkToIDP } from "./register";
 
@@ -156,6 +157,49 @@ describe("registerUser preferred language", () => {
       });
 
       expect(mockAddHumanUser).toHaveBeenCalledWith(expect.objectContaining({ preferredLanguage: undefined }));
+    });
+  });
+
+  describe("registerUser session creation retry (projection lag)", () => {
+    test("should retry session creation when it fails with NotFound and succeed afterwards", async () => {
+      const session = {
+        id: "session123",
+        factors: {
+          user: {
+            id: "user123",
+            loginName: "user@example.com",
+            organizationId: "org123",
+          },
+        },
+      };
+      mockCreateSessionAndUpdateCookie
+        .mockRejectedValueOnce(new ConnectError("user not found", Code.NotFound))
+        .mockResolvedValueOnce({ session });
+
+      const result = await registerUser({
+        email: "user@example.com",
+        firstName: "Max",
+        lastName: "Muster",
+        organization: "org123",
+      });
+
+      expect(mockCreateSessionAndUpdateCookie).toHaveBeenCalledTimes(2);
+      expect(result).not.toHaveProperty("error");
+    });
+
+    test("should not retry session creation on errors other than NotFound", async () => {
+      mockCreateSessionAndUpdateCookie.mockRejectedValue(new ConnectError("internal", Code.Internal));
+
+      await expect(
+        registerUser({
+          email: "user@example.com",
+          firstName: "Max",
+          lastName: "Muster",
+          organization: "org123",
+        }),
+      ).rejects.toThrow();
+
+      expect(mockCreateSessionAndUpdateCookie).toHaveBeenCalledTimes(1);
     });
   });
 

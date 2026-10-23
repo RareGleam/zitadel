@@ -20,3 +20,5 @@ overrides:
   # @opentelemetry/sdk-node 0.218 and auto-instrumentations-node 0.76 (login) pin older versions
   "@opentelemetry/core@<2.8.0": "^2.8.0"
   "@opentelemetry/propagator-jaeger@<2.9.0": "^2.9.0"
+  # next 16.3.6 bundles sharp 0.35.4 (GHSA-2464-fhr4-w9xw / CVE-2026-96889: librsvg RCE via the image optimizer); 0.35.5 is the patched release
+  "sharp@<0.35.5": "0.35.5"

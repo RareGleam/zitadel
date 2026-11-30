@@ -152,7 +152,9 @@
       "failedPrecondition": "사전 조건이 충족되지 않았습니다",
       "sessionNotValid": "세션이 유효하지 않습니다",
       "passwordVerificationMissing": "비밀번호 확인이 누락되었습니다.",
-      "passwordVerificationTooOld": "비밀번호 확인이 오래되었습니다. 비밀번호를 다시 확인해 주세요."
+      "passwordVerificationTooOld": "비밀번호 확인이 오래되었습니다. 비밀번호를 다시 확인해 주세요.",
+      "passwordResetNotAllowed": "비밀번호 재설정이 허용되지 않습니다. 자세한 내용은 관리자에게 문의하세요.",
+      "localAuthenticationNotAllowed": "로컬 인증이 허용되지 않습니다! 자세한 내용은 관리자에게 문의하세요."
     }
   },
   "idp": {
@@ -164,6 +166,7 @@
     "signInWithAzureAD": "AzureAD로 로그인",
     "signInWithGithub": "GitHub로 로그인",
     "signInWithGitlab": "GitLab으로 로그인",
+    "signInWithZitadel": "Zitadel로 로그인",
     "loginError": {
       "title": "로그인 실패",
       "description": "로그인하는 중 오류가 발생했습니다."
@@ -239,6 +242,7 @@
       "emailDescription": "이메일로 받은 코드를 입력하세요.",
       "noCodeReceived": "코드를 받지 못하셨나요?",
       "resendCode": "코드 재전송",
+      "resendCodeIn": "코드 재전송 ({seconds}초)",
       "submit": "계속",
       "labels": {
         "code": "코드"
@@ -253,6 +257,11 @@
       "smsDescription": "SMS로 코드를 받을 전화번호를 입력하세요.",
       "emailDescription": "이메일로 코드를 받을 이메일 주소를 입력하세요.",
       "totpRegisterDescription": "QR 코드를 스캔하거나 URL로 직접 이동하세요.",
+      "emailAddDescription": "인증된 이메일 주소로 전송되는 일회용 코드를 2단계 인증 수단으로 사용합니다.",
+      "smsAddDescription": "인증된 전화번호로 전송되는 일회용 코드를 2단계 인증 수단으로 사용합니다.",
+      "add": "추가",
+      "emailAdded": "이메일 코드 인증을 추가했습니다.",
+      "smsAdded": "SMS 코드 인증을 추가했습니다.",
       "submit": "계속",
       "labels": {
         "code": "코드"
@@ -260,6 +269,16 @@
       "required": {
         "code": "필수 입력 항목입니다"
       }
+    },
+    "errors": {
+      "couldNotRequestChallenge": "OTP 인증 요청을 보낼 수 없습니다",
+      "couldNotVerifyCode": "OTP 코드를 확인할 수 없습니다",
+      "couldNotGetSession": "세션을 불러올 수 없습니다. 다시 로그인해 주세요.",
+      "invalidMethod": "지원되지 않는 2단계 인증 수단입니다.",
+      "couldNotAddEmail": "이메일 코드 인증을 추가할 수 없습니다.",
+      "couldNotAddSms": "SMS 코드 인증을 추가할 수 없습니다.",
+      "emailNotVerified": "이메일 코드 인증을 추가하기 전에 이메일 주소를 인증하세요.",
+      "phoneNotVerified": "SMS 코드 인증을 추가하기 전에 전화번호를 인증하세요."
     }
   },
   "passkey": {
@@ -353,7 +372,8 @@
       "couldNotCreateSession": "세션을 생성할 수 없습니다",
       "userNotFound": "시스템에서 사용자를 찾을 수 없습니다",
       "couldNotLinkIDP": "IDP를 사용자에 연결할 수 없습니다",
-      "couldNotRegisterUser": "사용자를 등록할 수 없습니다"
+      "couldNotRegisterUser": "사용자를 등록할 수 없습니다",
+      "sessionMismatch": "다른 브라우저에서 시작된 가입입니다. ID 공급자로 다시 로그인해 주세요."
     }
   },
   "invite": {
@@ -383,6 +403,7 @@
     "userIdMissing": "userId가 제공되지 않았습니다!",
     "successTitle": "사용자 인증 완료",
     "successDescription": "사용자 인증이 성공적으로 완료되었습니다.",
+    "successContinue": "계속",
     "setupAuthenticator": "인증 수단 설정",
     "verify": {
       "title": "사용자 인증",
@@ -420,7 +441,15 @@
     "description": "인증에 사용할 방법을 선택하세요",
     "noMethodsAvailable": "사용 가능한 인증 방법이 없습니다",
     "allSetup": "이미 인증 수단을 설정했습니다!",
-    "linkWithIDP": "또는 ID 공급자와 연결"
+    "linkWithIDP": "또는 ID 공급자와 연결",
+    "methods": {
+      "totp": "인증 앱",
+      "u2f": "U2F 보안 키",
+      "otpEmail": "이메일로 코드 받기",
+      "otpSms": "SMS로 코드 받기",
+      "passkey": "패스키",
+      "password": "비밀번호"
+    }
   },
   "device": {
     "usercode": {
@@ -438,6 +467,7 @@
       "title": "{appName}에서 연결을 요청합니다",
       "description": "{appName}에서 다음 정보에 접근합니다:",
       "disclaimer": "허용을 클릭하면 {appName} 및 Zitadel이 각자의 서비스 약관과 개인정보 처리방침에 따라 회원님의 정보를 사용하는 것을 허용하게 됩니다. 이 접근 권한은 언제든지 철회할 수 있습니다.",
+      "usercode": "기기에 표시된 코드:",
       "submit": "허용",
       "deny": "거부"
     },
@@ -455,6 +485,9 @@
     "sessionExpired": "현재 세션이 만료되었습니다. 다시 로그인해 주세요.",
     "failedLoading": "데이터를 불러오지 못했습니다. 다시 시도해 주세요.",
     "tryagain": "다시 시도",
-    "couldNotContinueSession": "세션을 계속할 수 없습니다 - 사용자 정보가 없습니다"
+    "couldNotContinueSession": "세션을 계속할 수 없습니다 - 사용자 정보가 없습니다",
+    "couldNotClearSession": "세션을 종료할 수 없습니다. 다시 시도해 주세요.",
+    "secondFactorRequired": "새 인증 방법을 설정하려면 먼저 2단계 인증을 완료하세요.",
+    "authenticatorNotAllowed": "조직에서 허용되지 않는 인증 방법입니다."
   }
 }

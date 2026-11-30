@@ -1,5 +1,5 @@
 import { createServiceForHost } from "@/lib/server/service";
-import { addHumanUser, startIdentityProviderFlow } from "@/lib/server/zitadel";
+import { addHumanUser, getHostedLoginTranslation, startIdentityProviderFlow } from "@/lib/server/zitadel";
 import { TextQueryMethod } from "@zitadel/proto/zitadel/object/v2/object_pb";
 import { getLocale } from "next-intl/server";
 import { beforeEach, describe, expect, test, vi } from "vitest";
@@ -167,5 +167,75 @@ describe("startIdentityProviderFlow", () => {
 
     const value = startIdentityProviderIntent.mock.calls[0][0].content.value;
     expect(value).not.toHaveProperty("loginHint");
+  });
+});
+
+// rg patch (ADR-0027): only customized translations may come from the API. With inheritance ZITADEL merges its
+// built-in set, and for ko (not built in) that is the instance default language — Korean pages showed Japanese.
+describe("getHostedLoginTranslation", () => {
+  // a separate instanceHost per test keeps the promise cache from leaking between tests
+  const config = (host: string) => ({ baseUrl: "https://api.example.com", instanceHost: host }) as any;
+  let getHostedLoginTranslationRpc: ReturnType<typeof vi.fn>;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    getHostedLoginTranslationRpc = vi.fn();
+    vi.mocked(createServiceForHost).mockResolvedValue({ getHostedLoginTranslation: getHostedLoginTranslationRpc } as any);
+  });
+
+  test("asks the instance level without inheritance, so built-in fallbacks never replace the local locale files", async () => {
+    getHostedLoginTranslationRpc.mockResolvedValue({ translations: { common: { title: "custom" } } });
+
+    const result = await getHostedLoginTranslation({ serviceConfig: config("instance-only"), locale: "ko" });
+
+    expect(getHostedLoginTranslationRpc).toHaveBeenCalledTimes(1);
+    expect(getHostedLoginTranslationRpc).toHaveBeenCalledWith(
+      { level: { case: "instance", value: true }, locale: "ko", ignoreInheritance: true },
+      {},
+    );
+    expect(result).toEqual({ common: { title: "custom" } });
+  });
+
+  test("returns an empty set when nothing was customized (the local locale files stay in effect)", async () => {
+    getHostedLoginTranslationRpc.mockResolvedValue({});
+
+    expect(await getHostedLoginTranslation({ serviceConfig: config("nothing"), locale: "ko" })).toEqual({});
+  });
+
+  test("merges the organization over the instance, each requested without inheritance", async () => {
+    getHostedLoginTranslationRpc.mockImplementation(async (req: any) =>
+      req.level.case === "instance"
+        ? { translations: { common: { title: "instance", back: "instance-back" } } }
+        : { translations: { common: { title: "org" } } },
+    );
+
+    const result = await getHostedLoginTranslation({ serviceConfig: config("org-merge"), organization: "org1", locale: "ko" });
+
+    expect(getHostedLoginTranslationRpc).toHaveBeenCalledWith(
+      { level: { case: "organizationId", value: "org1" }, locale: "ko", ignoreInheritance: true },
+      {},
+    );
+    expect(getHostedLoginTranslationRpc).toHaveBeenCalledWith(
+      { level: { case: "instance", value: true }, locale: "ko", ignoreInheritance: true },
+      {},
+    );
+    expect(result).toEqual({ common: { title: "org", back: "instance-back" } });
+  });
+
+  test.each([
+    ["only the instance customized", { common: { title: "instance" } }, undefined, { common: { title: "instance" } }],
+    ["only the organization customized", undefined, { common: { title: "org" } }, { common: { title: "org" } }],
+  ])("%s", async (_name, instance, org, expected) => {
+    getHostedLoginTranslationRpc.mockImplementation(async (req: any) => ({
+      translations: req.level.case === "instance" ? instance : org,
+    }));
+
+    const result = await getHostedLoginTranslation({
+      serviceConfig: config(`one-side-${_name}`),
+      organization: "org1",
+      locale: "ko",
+    });
+
+    expect(result).toEqual(expected);
   });
 });

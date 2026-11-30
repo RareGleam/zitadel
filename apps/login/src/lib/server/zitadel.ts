@@ -40,6 +40,7 @@ import { getUserAgent } from "@/lib/server/fingerprint";
 import { PromiseCache } from "@/lib/server/cache";
 import { applyCustomHeaders } from "@/lib/server/custom-headers";
 import { errorClassificationInterceptor, isClassifiedError } from "@/lib/server/grpc/interceptors/error-classification";
+import { mergeMessages } from "@/lib/server/merge-messages";
 import { otelGrpcInterceptor } from "@/lib/server/grpc/interceptors/otel";
 import { retryUnavailableInterceptor } from "@/lib/server/grpc/interceptors/retry";
 import { createServiceForHost } from "@/lib/server/service";
@@ -97,6 +98,16 @@ function freshCache<T>(key: string, fetcher: () => Promise<T>, ttlMs: number): P
   return promiseCache.getOrFetch(key, fetcher, ttlMs);
 }
 
+/**
+ * Returns only the hosted login translations someone customized (instance, then organization on top).
+ *
+ * rg patch (ADR-0027): each level is requested with `ignoreInheritance` and the levels are merged here.
+ * Without it ZITADEL also merges its built-in system translations into the response, and for a locale
+ * it has no built-in set for (ko — internal/query/v2-default.json) it falls back to the instance's
+ * default language. Those messages are applied last (i18n/request.ts), so a Korean login page was
+ * rendered entirely in the default language (ja) although locales/ko.json was loaded. The login ships
+ * its own locale files, so only real customizations must come from here.
+ */
 export async function getHostedLoginTranslation({
   serviceConfig,
   organization,
@@ -105,35 +116,45 @@ export async function getHostedLoginTranslation({
   organization?: string;
   locale?: string;
 }>) {
-  const fetcher = async () => {
-    const settingsService: Client<typeof SettingsService> = await createServiceForHost(SettingsService, serviceConfig);
+  const fetchLevel = (org?: string) => {
+    const fetcher = async () => {
+      const settingsService: Client<typeof SettingsService> = await createServiceForHost(SettingsService, serviceConfig);
 
-    return settingsService
-      .getHostedLoginTranslation(
-        {
-          level: organization
-            ? {
-                case: "organizationId",
-                value: organization,
-              }
-            : {
-                case: "instance",
-                value: true,
-              },
-          locale: locale,
-        },
-        {},
-      )
-      .then((resp) => {
-        return resp.translations ? resp.translations : undefined;
-      });
+      return settingsService
+        .getHostedLoginTranslation(
+          {
+            level: org
+              ? {
+                  case: "organizationId",
+                  value: org,
+                }
+              : {
+                  case: "instance",
+                  value: true,
+                },
+            locale: locale,
+            ignoreInheritance: true,
+          },
+          {},
+        )
+        // never undefined: the promise cache (lru-cache forceFetch) throws on an undefined result, which
+        // would drop the other level's customizations too
+        .then((resp) => resp.translations ?? {});
+    };
+
+    return freshCache(
+      instanceCacheKey(serviceConfig, `getHostedLoginTranslation-${org || "instance"}-${locale || "default"}`),
+      fetcher,
+      getTTLForKey("getHostedLoginTranslation", longCacheTTL),
+    );
   };
 
-  return freshCache(
-    instanceCacheKey(serviceConfig, `getHostedLoginTranslation-${organization || "instance"}-${locale || "default"}`),
-    fetcher,
-    getTTLForKey("getHostedLoginTranslation", longCacheTTL),
-  );
+  const instanceTranslations = await fetchLevel();
+  if (!organization) {
+    return instanceTranslations;
+  }
+  // the organization overrides the instance, as ZITADEL's own inheritance did
+  return mergeMessages(instanceTranslations, await fetchLevel(organization)) as typeof instanceTranslations;
 }
 
 export async function getBrandingSettings({

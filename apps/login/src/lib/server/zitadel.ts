@@ -143,7 +143,7 @@ export async function getHostedLoginTranslation({
     };
 
     return freshCache(
-      instanceCacheKey(serviceConfig, `getHostedLoginTranslation-${org || "instance"}-${locale || "default"}`),
+      instanceCacheKey(serviceConfig, `getHostedLoginTranslation-${org ? `org:${org}` : "instance"}-${locale || "default"}`),
       fetcher,
       getTTLForKey("getHostedLoginTranslation", longCacheTTL),
     );
@@ -153,7 +153,9 @@ export async function getHostedLoginTranslation({
   if (!organization) {
     return instanceTranslations;
   }
-  // the organization overrides the instance, as ZITADEL's own inheritance did
+  // the organization overrides the instance. This is the merge the proto documents; ZITADEL's own org level never
+  // merged the instance file in (its query filters on the org aggregate), so instance customizations now reach
+  // org-scoped pages too
   return mergeMessages(instanceTranslations, await fetchLevel(organization)) as typeof instanceTranslations;
 }
 
